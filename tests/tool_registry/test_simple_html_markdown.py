@@ -82,7 +82,7 @@ def test_manifest_is_one_small_qualified_builtin_transform() -> None:
     manifest = SIMPLE_HTML_MARKDOWN_MANIFEST
 
     assert manifest.tool_id == "transform.simple_html_markdown"
-    assert manifest.version == "1.0.0"
+    assert manifest.version == "1.1.0"
     assert manifest.category is ToolCategory.TRANSFORM
     assert manifest.distribution is ToolDistribution.BUILTIN
     assert manifest.capabilities == frozenset({"html_to_markdown"})
@@ -118,6 +118,30 @@ def test_simple_html_is_deterministic_and_removes_non_visible_text(
     assert b"private" not in first.body
     assert b"Navigation" not in first.body
     assert b"Hidden" not in first.body
+
+
+def test_article_heading_and_its_source_date_survive_header_markup(tmp_path):
+    html = b"""<header><h1>Site masthead</h1></header>
+    <main><article>
+      <header>
+        <h1>
+          Water Resilience Workshop
+        </h1>
+        <p>Published on 10 November 2026</p>
+      </header>
+      <p>10 December 2026 | 8:30 - 9:45 | Exhibition Center</p>
+    </article></main>"""
+    store, source = _stored_source(tmp_path, html)
+    try:
+        result = SimpleHtmlMarkdownTransform().transform(TransformInput(source))
+    finally:
+        store.close()
+    assert isinstance(result, TransformOutput)
+    assert result.body == (
+        b"# Water Resilience Workshop\n\nPublished on 10 November 2026\n\n"
+        b"10 December 2026 | 8:30 - 9:45 | Exhibition Center\n"
+    )
+    assert result.source_artifact_id == source.artifact.artifact_id
 
 
 @pytest.mark.parametrize("mime_type", ["text/html", "application/xhtml+xml"])
