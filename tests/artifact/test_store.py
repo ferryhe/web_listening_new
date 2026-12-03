@@ -622,9 +622,11 @@ def test_temp_identity_capture_interruption_removes_exact_temp(
     def interrupt_fstat(_descriptor: int) -> object:
         raise InjectedPublicationFailure("interrupt temp identity capture")
 
-    monkeypatch.setattr(artifact_store_module.os, "fstat", interrupt_fstat)
-
-    with pytest.raises(InjectedPublicationFailure, match="temp identity capture"):
+    with (
+        pytest.raises(InjectedPublicationFailure, match="temp identity capture"),
+        monkeypatch.context() as patch,
+    ):
+        patch.setattr(artifact_store_module.os, "fstat", interrupt_fstat)
         store.commit_observation(proposal())
 
     assert row_counts(store) == {
