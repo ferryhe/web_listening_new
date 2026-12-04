@@ -141,6 +141,7 @@ class _MarkdownParser(HTMLParser):  # pylint: disable=too-many-instance-attribut
         self.max_depth = 0
         self._depth = 0
         self._article_depth = 0
+        self._heading_text_pending = False
         self._ignored: list[str] = []
         self._links: list[str | None] = []
         self._visible_text: list[str] = []
@@ -174,7 +175,8 @@ class _MarkdownParser(HTMLParser):  # pylint: disable=too-many-instance-attribut
             return
         attributes = {name.casefold(): value or "" for name, value in attrs}
         site_header = tag == "header" and (
-            not self._article_depth or attributes.get("role", "").casefold() == "banner"
+            not self._article_depth
+            or attributes.get("role", "").strip().casefold() == "banner"
         )
         if tag in _NOISE_TAGS or site_header or _is_hidden(attributes):
             if tag not in _VOID_TAGS:
@@ -187,6 +189,7 @@ class _MarkdownParser(HTMLParser):  # pylint: disable=too-many-instance-attribut
         if tag in _HEADING_LEVELS:
             self._block_break()
             self.fragments.append("#" * _HEADING_LEVELS[tag] + " ")
+            self._heading_text_pending = True
         elif tag in {"article", "div", "header", "main", "p", "section"}:
             if tag != "p" or not self._in_list_item:
                 self._block_break()
@@ -254,7 +257,10 @@ class _MarkdownParser(HTMLParser):  # pylint: disable=too-many-instance-attribut
                     self._depth = max(0, self._depth - 1)
                 return
             self._open_markup.pop()
-        if tag in _HEADING_LEVELS or tag in {
+        if tag in _HEADING_LEVELS:
+            self._heading_text_pending = False
+            self._block_break()
+        elif tag in {
             "article",
             "blockquote",
             "div",
@@ -295,15 +301,9 @@ class _MarkdownParser(HTMLParser):  # pylint: disable=too-many-instance-attribut
         if self._ignored or not data.strip():
             return
         self._ensure_blockquote_prefix()
-        if self.fragments and self.fragments[-1].rstrip() in {
-            "#",
-            "##",
-            "###",
-            "####",
-            "#####",
-            "######",
-        }:
+        if self._heading_text_pending and not self._pre_depth:
             data = data.lstrip()
+            self._heading_text_pending = False
         self.fragments.append(data)
         self._visible_text.append(data)
 
