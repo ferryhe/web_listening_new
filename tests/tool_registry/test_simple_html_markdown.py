@@ -82,7 +82,7 @@ def test_manifest_is_one_small_qualified_builtin_transform() -> None:
     manifest = SIMPLE_HTML_MARKDOWN_MANIFEST
 
     assert manifest.tool_id == "transform.simple_html_markdown"
-    assert manifest.version == "1.0.0"
+    assert manifest.version == "1.1.0"
     assert manifest.category is ToolCategory.TRANSFORM
     assert manifest.distribution is ToolDistribution.BUILTIN
     assert manifest.capabilities == frozenset({"html_to_markdown"})
@@ -120,6 +120,66 @@ def test_simple_html_is_deterministic_and_removes_non_visible_text(
     assert b"Hidden" not in first.body
 
 
+@pytest.mark.parametrize(
+    ("heading", "expected"),
+    [
+        (b"\n  Water Resilience Workshop\n", b"Water Resilience Workshop"),
+        (
+            b"<strong>\n  Water Resilience Workshop</strong>",
+            b"**Water Resilience Workshop**",
+        ),
+        (
+            b'<a href="../workshop"><em>\n  Water Resilience Workshop</em></a>',
+            b"[*Water Resilience Workshop*](https://example.test/reports/workshop)",
+        ),
+    ],
+)
+def test_article_heading_and_its_source_date_survive_header_markup(
+    tmp_path: Path, heading: bytes, expected: bytes
+) -> None:
+    html = b"""<header><h1>Site masthead</h1></header>
+    <main><article>
+      <header>
+        <h1>%s</h1>
+        <p>Published on 10 November 2026</p>
+      </header>
+      <p>10 December 2026 | 8:30 - 9:45 | Exhibition Center</p>
+    </article></main>""" % heading
+    store, source = _stored_source(tmp_path, html)
+    try:
+        result = SimpleHtmlMarkdownTransform().transform(TransformInput(source))
+    finally:
+        store.close()
+    assert isinstance(result, TransformOutput)
+    assert (
+        result.body
+        == (
+            b"# %s\n\nPublished on 10 November 2026\n\n"
+            b"10 December 2026 | 8:30 - 9:45 | Exhibition Center\n"
+        )
+        % expected
+    )
+    assert result.source_artifact_id == source.artifact.artifact_id
+
+
+def test_article_header_excludes_banner_with_padded_role(tmp_path: Path) -> None:
+    html = (
+        b'<article><header role=" \tBaNnEr ">This banner must disappear.</header>'
+        b"<header><h1>Water Resilience Workshop</h1>"
+        b"<p>Published on 10 November 2026</p></header></article>"
+    )
+    store, source = _stored_source(tmp_path, html)
+    try:
+        result = SimpleHtmlMarkdownTransform().transform(TransformInput(source))
+    finally:
+        store.close()
+
+    assert isinstance(result, TransformOutput)
+    assert (
+        result.body == b"# Water Resilience Workshop\n\nPublished on 10 November 2026\n"
+    )
+
+
 @pytest.mark.parametrize("mime_type", ["text/html", "application/xhtml+xml"])
 def test_simple_html_accepts_both_html_media_types(
     tmp_path: Path, mime_type: str
@@ -151,11 +211,17 @@ def test_runtime_ms_uses_controlled_monotonic_elapsed_time(
     assert result.sha256 == hashlib.sha256(EXPECTED_MARKDOWN).hexdigest()
 
 
-def test_preformatted_code_preserves_leading_line_whitespace(tmp_path: Path) -> None:
-    body = (
-        b"<pre>if ready:\n    publish()</pre>"
-        b"<p>Five visible words keep this eligible.</p>"
-    )
+@pytest.mark.parametrize(
+    ("code", "expected"),
+    [
+        (b"if ready:\n    publish()", b"if ready:\n    publish()"),
+        (b"#\n<span>    publish()</span>", b"#\n    publish()"),
+    ],
+)
+def test_preformatted_code_preserves_leading_line_whitespace(
+    tmp_path: Path, code: bytes, expected: bytes
+) -> None:
+    body = b"<pre>%s</pre><p>Five visible words keep this eligible.</p>" % code
     store, source = _stored_source(tmp_path, body)
     try:
         result = SimpleHtmlMarkdownTransform().transform(TransformInput(source))
@@ -163,9 +229,9 @@ def test_preformatted_code_preserves_leading_line_whitespace(tmp_path: Path) -> 
         store.close()
 
     assert isinstance(result, TransformOutput)
-    assert result.body == (
-        b"```\nif ready:\n    publish()\n```\n\n"
-        b"Five visible words keep this eligible.\n"
+    assert (
+        result.body
+        == (b"```\n%s\n```\n\nFive visible words keep this eligible.\n") % expected
     )
 
 

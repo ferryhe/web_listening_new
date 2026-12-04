@@ -37,7 +37,6 @@ _NOISE_TAGS = frozenset(
         "canvas",
         "footer",
         "head",
-        "header",
         "iframe",
         "nav",
         "noscript",
@@ -68,7 +67,7 @@ _VOID_TAGS = frozenset(
 
 SIMPLE_HTML_MARKDOWN_MANIFEST = ToolManifest(
     tool_id="transform.simple_html_markdown",
-    version="1.0.0",
+    version="1.1.0",
     category=ToolCategory.TRANSFORM,
     distribution=ToolDistribution.BUILTIN,
     capabilities=frozenset({"html_to_markdown"}),
@@ -141,6 +140,8 @@ class _MarkdownParser(HTMLParser):  # pylint: disable=too-many-instance-attribut
         self.element_count = 0
         self.max_depth = 0
         self._depth = 0
+        self._article_depth = 0
+        self._heading_text_pending = False
         self._ignored: list[str] = []
         self._links: list[str | None] = []
         self._visible_text: list[str] = []
@@ -173,16 +174,23 @@ class _MarkdownParser(HTMLParser):  # pylint: disable=too-many-instance-attribut
                 self._ignored.append(tag)
             return
         attributes = {name.casefold(): value or "" for name, value in attrs}
-        if tag in _NOISE_TAGS or _is_hidden(attributes):
+        site_header = tag == "header" and (
+            not self._article_depth
+            or attributes.get("role", "").strip().casefold() == "banner"
+        )
+        if tag in _NOISE_TAGS or site_header or _is_hidden(attributes):
             if tag not in _VOID_TAGS:
                 self._ignored.append(tag)
             return
         if tag in _PAIRED_MARKUP_TAGS:
             self._open_markup.append(tag)
+        if tag == "article":
+            self._article_depth += 1
         if tag in _HEADING_LEVELS:
             self._block_break()
             self.fragments.append("#" * _HEADING_LEVELS[tag] + " ")
-        elif tag in {"article", "div", "main", "p", "section"}:
+            self._heading_text_pending = True
+        elif tag in {"article", "div", "header", "main", "p", "section"}:
             if tag != "p" or not self._in_list_item:
                 self._block_break()
             if tag == "p" and self._in_blockquote:
@@ -249,10 +257,14 @@ class _MarkdownParser(HTMLParser):  # pylint: disable=too-many-instance-attribut
                     self._depth = max(0, self._depth - 1)
                 return
             self._open_markup.pop()
-        if tag in _HEADING_LEVELS or tag in {
+        if tag in _HEADING_LEVELS:
+            self._heading_text_pending = False
+            self._block_break()
+        elif tag in {
             "article",
             "blockquote",
             "div",
+            "header",
             "main",
             "ol",
             "p",
@@ -263,6 +275,8 @@ class _MarkdownParser(HTMLParser):  # pylint: disable=too-many-instance-attribut
                 self._block_break()
             if tag == "blockquote":
                 self._in_blockquote = False
+            if tag == "article":
+                self._article_depth = max(0, self._article_depth - 1)
         elif tag == "li":
             self._line_break()
             self._in_list_item = False
@@ -287,6 +301,9 @@ class _MarkdownParser(HTMLParser):  # pylint: disable=too-many-instance-attribut
         if self._ignored or not data.strip():
             return
         self._ensure_blockquote_prefix()
+        if self._heading_text_pending and not self._pre_depth:
+            data = data.lstrip()
+            self._heading_text_pending = False
         self.fragments.append(data)
         self._visible_text.append(data)
 

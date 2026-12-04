@@ -272,8 +272,7 @@ def _usage_is_valid(value: object, content_bytes: int) -> bool:
     return (
         all(_nonnegative_int(item) for item in (requests, response_bytes, target_bytes))
         and requests >= 1
-        and target_bytes == content_bytes
-        and target_bytes <= response_bytes
+        and content_bytes == target_bytes <= response_bytes
         and value["within_budget"] is True
     )
 

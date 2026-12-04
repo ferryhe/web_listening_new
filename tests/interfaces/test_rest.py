@@ -962,10 +962,10 @@ def test_pyproject_keeps_rest_dependencies_in_one_optional_extra() -> None:
     ]
 
     assert project["dependencies"] == []
-    rest_dependencies = project["optional-dependencies"]["rest"]
-    assert len(rest_dependencies) == 2
-    assert rest_dependencies[0].startswith("fastapi>=")
-    assert rest_dependencies[1].startswith("uvicorn>=")
+    fastapi_req, uvicorn_req, telemetry_req = project["optional-dependencies"]["rest"]
+    assert fastapi_req.startswith("fastapi>=")
+    assert uvicorn_req.startswith("uvicorn>=")
+    assert telemetry_req == "opentelemetry-api<1.46"
 
 
 def test_issue101_v2_decisions_interface_round_trip(runtime):
