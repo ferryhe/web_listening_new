@@ -272,7 +272,13 @@ def fake_install(
     if not lock_path.exists():
         lock_path = Path(__file__).parents[2] / "tools/browser/runtime-lock.json"
     lock_bytes = lock_path.read_bytes()
-    entry = json.loads(lock_bytes)["tools"][name]
+    lock = json.loads(lock_bytes)
+    entry = lock["tools"][name]
+    if name == "playwright":
+        # The test interpreter and the frozen runtime verifier must see the same SDK.
+        locked_lib = runtime_dir / "lib" / f"python{lock['python']}"
+        if locked_lib != library.parent:
+            locked_lib.symlink_to(library.parent, target_is_directory=True)
     config = fixture_runtime_config(tmp_path, name, entry)
     binary = Path(config["browser"])
     binary.parent.mkdir(parents=True, exist_ok=True)
