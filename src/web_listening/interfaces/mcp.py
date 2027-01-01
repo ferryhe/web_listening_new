@@ -12,8 +12,9 @@ from dataclasses import replace
 from pathlib import Path
 
 import anyio  # pylint: disable=import-error
+import jsonschema  # pylint: disable=import-error
 from mcp import types  # pylint: disable=import-error
-from mcp.server import Server  # pylint: disable=import-error
+from mcp.server import Server, ServerRequestContext  # pylint: disable=import-error
 from mcp.server.stdio import stdio_server  # pylint: disable=import-error
 
 from web_listening.artifact.model import StoredArtifact
@@ -429,14 +430,14 @@ _ARTIFACT_SCHEMA = {
 
 
 def _output_schema(success: dict[str, object]) -> dict[str, object]:
-    return {"oneOf": [success, _ERROR_SCHEMA]}
+    return {"type": "object", "oneOf": [success, _ERROR_SCHEMA]}
 
 
 _TOOLS = (
     types.Tool(
         name="web_listening_submit_site_batch",
         description="Durably submit a strict site batch for the persistent worker.",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "request": {"type": "object"},
@@ -446,34 +447,34 @@ _TOOLS = (
             "required": ["request", "caller_id", "idempotency_key"],
             "additionalProperties": False,
         },
-        outputSchema={"type": "object"},
+        output_schema={"type": "object"},
     ),
     types.Tool(
         name="web_listening_get_site_batch",
         description="Read one durable site batch.",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {"batch_id": {"type": "string"}},
             "required": ["batch_id"],
             "additionalProperties": False,
         },
-        outputSchema={"type": "object"},
+        output_schema={"type": "object"},
     ),
     types.Tool(
         name="web_listening_cancel_site_batch",
         description="Request cancellation at the next child boundary.",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {"batch_id": {"type": "string"}},
             "required": ["batch_id"],
             "additionalProperties": False,
         },
-        outputSchema={"type": "object"},
+        output_schema={"type": "object"},
     ),
     types.Tool(
         name="web_listening_acquire",
         description="Run one governed Request through the public Runtime service.",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "scope": _SCOPE_SCHEMA,
@@ -484,40 +485,40 @@ _TOOLS = (
             "required": ["scope", "budgets"],
             "additionalProperties": False,
         },
-        outputSchema=_output_schema(_JOB_SCHEMA),
+        output_schema=_output_schema(_JOB_SCHEMA),
     ),
     types.Tool(
         name="web_listening_get_job",
         description="Read one Job through the public Runtime service.",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {"job_id": {"type": "string"}},
             "required": ["job_id"],
             "additionalProperties": False,
         },
-        outputSchema=_output_schema(_JOB_SCHEMA),
+        output_schema=_output_schema(_JOB_SCHEMA),
     ),
     types.Tool(
         name="web_listening_read_artifact",
         description="Read one lossless Artifact through the public Runtime service.",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {"artifact_id": {"type": "string"}},
             "required": ["artifact_id"],
             "additionalProperties": False,
         },
-        outputSchema=_output_schema(_ARTIFACT_SCHEMA),
+        output_schema=_output_schema(_ARTIFACT_SCHEMA),
     ),
     types.Tool(
         name="web_listening_validate_site_skill",
         description="Validate and serialize one data-only Site Skill.",
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {"site_skill": _SITE_SKILL_SCHEMA},
             "required": ["site_skill"],
             "additionalProperties": False,
         },
-        outputSchema=_output_schema(_SITE_SKILL_SCHEMA),
+        output_schema=_output_schema(_SITE_SKILL_SCHEMA),
     ),
 )
 _RETRIEVAL_TOOLS = tuple(
@@ -527,18 +528,18 @@ _RETRIEVAL_TOOLS = tuple(
             "Governed retrieval returns UNRESOLVED for unavailable content. "
             "Candidates require complete Requests."
         ),
-        inputSchema={
+        input_schema={
             "type": "object",
             "properties": {
                 "request": next(
-                    t.inputSchema for t in _TOOLS if t.name == "web_listening_acquire"
+                    t.input_schema for t in _TOOLS if t.name == "web_listening_acquire"
                 ),
                 **(
                     {
                         "alternates": {
                             "type": "array",
                             "items": next(
-                                t.inputSchema
+                                t.input_schema
                                 for t in _TOOLS
                                 if t.name == "web_listening_acquire"
                             ),
@@ -557,7 +558,7 @@ _RETRIEVAL_TOOLS = tuple(
             + (["primary_job_id"] if name == "retrieve-alternate" else []),
             "additionalProperties": False,
         },
-        outputSchema=_output_schema(
+        output_schema=_output_schema(
             METHOD_CATALOG_SCHEMA
             if name == "retrieval-methods"
             else retrieval_response_schema(_JOB_SCHEMA)
@@ -566,7 +567,7 @@ _RETRIEVAL_TOOLS = tuple(
     for name in OPERATIONS
 )
 _TOOLS += _RETRIEVAL_TOOLS
-_TOOL_NAMES = frozenset(tool.name for tool in _TOOLS)
+_TOOLS_BY_NAME = {tool.name: tool for tool in _TOOLS}
 
 
 def _job_payload(job: Job) -> dict[str, object]:
@@ -619,8 +620,8 @@ def _error_result(code: str, message: str) -> types.CallToolResult:
                 text=json.dumps(payload, sort_keys=True, separators=(",", ":")),
             )
         ],
-        structuredContent=payload,
-        isError=True,
+        structured_content=payload,
+        is_error=True,
     )
 
 
@@ -646,7 +647,7 @@ async def _call_tool(  # pylint: disable=too-many-branches
     name: str,
     arguments: Mapping[str, object],
 ) -> dict[str, object] | types.CallToolResult:
-    if name not in _TOOL_NAMES:
+    if name not in _TOOLS_BY_NAME:
         return _error_result("mcp.tool_not_found", "Tool was not found.")
     try:
         operation = name.removeprefix("web_listening_").replace("_", "-")
@@ -729,19 +730,44 @@ async def _call_tool(  # pylint: disable=too-many-branches
 
 def create_server(runtime_provider: RuntimeProvider) -> Server:
     """Create a server exposing governed high-level Runtime tools."""
-    server = Server("web-listening", version="0.1.0")
 
-    @server.list_tools()
-    async def list_tools() -> list[types.Tool]:
-        return list(_TOOLS)
+    async def list_tools(
+        _context: ServerRequestContext, _params: types.PaginatedRequestParams | None
+    ) -> types.ListToolsResult:
+        return types.ListToolsResult(tools=list(_TOOLS))
 
-    @server.call_tool(validate_input=False)
     async def call_tool(
-        name: str, arguments: dict[str, object]
-    ) -> dict[str, object] | types.CallToolResult:
-        return await _call_tool(runtime_provider, name, arguments)
+        _context: ServerRequestContext, params: types.CallToolRequestParams
+    ) -> types.CallToolResult:
+        result = await _call_tool(runtime_provider, params.name, params.arguments or {})
+        if isinstance(result, types.CallToolResult):
+            return result
 
-    return server
+        schema = _TOOLS_BY_NAME[params.name].output_schema
+        if schema is not None:
+            try:
+                jsonschema.validate(result, schema)
+            except jsonschema.ValidationError as exc:
+                return types.CallToolResult(
+                    content=[
+                        types.TextContent(
+                            type="text", text=f"Output validation error: {exc.message}"
+                        )
+                    ],
+                    is_error=True,
+                )
+        return types.CallToolResult(
+            content=[types.TextContent(type="text", text=json.dumps(result, indent=2))],
+            structured_content=result,
+            is_error=False,
+        )
+
+    return Server(
+        "web-listening",
+        version="0.1.0",
+        on_list_tools=list_tools,
+        on_call_tool=call_tool,
+    )
 
 
 async def _run_stdio(server: Server) -> None:
@@ -749,7 +775,7 @@ async def _run_stdio(server: Server) -> None:
         await server.run(
             read_stream,
             write_stream,
-            server.create_initialization_options(),
+            server.create_initialization_options(experimental_capabilities={}),
         )
 
 

@@ -22,8 +22,9 @@ import pytest
 pytest.importorskip("mcp", reason="install the optional web-listening[mcp] extra")
 
 import anyio
-from mcp import ClientSession, McpError, StdioServerParameters
+from mcp import ClientSession, MCPError, StdioServerParameters, types
 from mcp.client.stdio import stdio_client
+from mcp.shared.memory import create_client_server_memory_streams
 
 import web_listening.interfaces.mcp as mcp_interface
 from web_listening.artifact.model import ArtifactRole
@@ -464,7 +465,7 @@ EXPECTED_ARTIFACT_SCHEMA = {
 
 
 def _expected_output_schema(success: dict[str, object]) -> dict[str, object]:
-    return {"oneOf": [success, EXPECTED_ERROR_ENVELOPE_SCHEMA]}
+    return {"type": "object", "oneOf": [success, EXPECTED_ERROR_ENVELOPE_SCHEMA]}
 
 
 def _site_skill() -> dict[str, object]:
@@ -518,7 +519,7 @@ def _seed_artifact(data_dir: Path) -> tuple[str, bytes, str]:
 
 
 def _payload(result: object) -> dict[str, object]:
-    structured = getattr(result, "structuredContent")
+    structured = getattr(result, "structured_content")
     assert isinstance(structured, dict)
     return structured
 
@@ -539,8 +540,29 @@ async def _stdio_scenario(data_dir: Path) -> dict[str, object]:
         cwd=ROOT,
         env=environment,
     )
+
+    async def check_wire_fields(message, call_next):
+        result = await call_next(message)
+        if message.method == "tools/list":
+            for tool in result["tools"]:
+                assert {"inputSchema", "outputSchema"} <= tool.keys()
+                assert {"input_schema", "output_schema"}.isdisjoint(tool)
+        elif message.method == "tools/call":
+            assert {"structuredContent", "isError", "content"} <= result.keys()
+            assert {"structured_content", "is_error"}.isdisjoint(result)
+            payload = result["structuredContent"]
+            text = (
+                json.dumps(payload, sort_keys=True, separators=(",", ":"))
+                if result["isError"]
+                else json.dumps(payload, indent=2)
+            )
+            assert result["content"] == [{"type": "text", "text": text}]
+        return result
+
     async with stdio_client(parameters) as (read_stream, write_stream):
-        async with ClientSession(read_stream, write_stream) as session:
+        async with ClientSession(
+            read_stream, write_stream, middleware=[check_wire_fields]
+        ) as session:
             initialized = await session.initialize()
             listed = await session.list_tools()
             by_name = {tool.name: tool for tool in listed.tools}
@@ -550,7 +572,7 @@ async def _stdio_scenario(data_dir: Path) -> dict[str, object]:
             )
             acquire_payload = _payload(acquire)
             result = Result.from_dict(acquire_payload["result"])
-            assert acquire.isError is False
+            assert acquire.is_error is False
             assert acquire_payload["status"] == "rejected"
             assert result.status.value == "rejected"
             assert result.errors[0].code == "policy.budget_expansion"
@@ -559,7 +581,7 @@ async def _stdio_scenario(data_dir: Path) -> dict[str, object]:
                 "web_listening_get_job",
                 arguments={"job_id": acquire_payload["job_id"]},
             )
-            assert get_job.isError is False
+            assert get_job.is_error is False
             assert _payload(get_job) == acquire_payload
 
             read_artifact = await session.call_tool(
@@ -567,7 +589,7 @@ async def _stdio_scenario(data_dir: Path) -> dict[str, object]:
                 arguments={"artifact_id": artifact_id},
             )
             artifact_payload = _payload(read_artifact)
-            assert read_artifact.isError is False
+            assert read_artifact.is_error is False
             assert artifact_payload == {
                 "artifact_id": artifact_id,
                 "blob_sha256": artifact_sha256,
@@ -581,7 +603,7 @@ async def _stdio_scenario(data_dir: Path) -> dict[str, object]:
                 "web_listening_validate_site_skill",
                 arguments={"site_skill": _site_skill()},
             )
-            assert validate.isError is False
+            assert validate.is_error is False
             assert _payload(validate) == _site_skill()
 
             invalid = _request()
@@ -590,14 +612,14 @@ async def _stdio_scenario(data_dir: Path) -> dict[str, object]:
                 "web_listening_acquire", arguments=invalid
             )
             invalid_payload = _payload(invalid_call)
-            assert invalid_call.isError is True
+            assert invalid_call.is_error is True
             assert invalid_payload["error"]["code"] == "request.unknown_field"
             assert "SECRET123" not in str(invalid_call)
 
             missing = await session.call_tool(
                 "web_listening_get_job", arguments={"job_id": "job-missing"}
             )
-            assert missing.isError is True
+            assert missing.is_error is True
             assert _payload(missing) == {
                 "error": {
                     "code": "job.not_found",
@@ -610,17 +632,17 @@ async def _stdio_scenario(data_dir: Path) -> dict[str, object]:
             unknown = await session.call_tool(
                 "web_listening_discover", arguments={"url": "https://example.com"}
             )
-            assert unknown.isError is True
+            assert unknown.is_error is True
             assert _payload(unknown)["error"]["code"] == "mcp.tool_not_found"
 
             resource_error = prompt_error = None
             try:
                 await session.list_resources()
-            except McpError as exc:
+            except MCPError as exc:
                 resource_error = exc
             try:
                 await session.list_prompts()
-            except McpError as exc:
+            except MCPError as exc:
                 prompt_error = exc
 
     return {
@@ -638,12 +660,15 @@ def test_complete_client_stdio_server_boundary(tmp_path: Path) -> None:
 
     assert set(by_name) == TOOL_NAMES
     assert initialized.capabilities.tools is not None
+    assert initialized.capabilities.experimental == {}
     assert initialized.capabilities.resources is None
     assert initialized.capabilities.prompts is None
     assert evidence["resource_error"] is not None
     assert evidence["prompt_error"] is not None
+    assert evidence["resource_error"].code == types.METHOD_NOT_FOUND
+    assert evidence["prompt_error"].code == types.METHOD_NOT_FOUND
 
-    assert by_name["web_listening_acquire"].inputSchema == {
+    assert by_name["web_listening_acquire"].input_schema == {
         "type": "object",
         "properties": {
             "scope": EXPECTED_SCOPE_SCHEMA,
@@ -654,37 +679,62 @@ def test_complete_client_stdio_server_boundary(tmp_path: Path) -> None:
         "required": ["scope", "budgets"],
         "additionalProperties": False,
     }
-    assert by_name["web_listening_get_job"].inputSchema == {
+    assert by_name["web_listening_get_job"].input_schema == {
         "type": "object",
         "properties": {"job_id": {"type": "string"}},
         "required": ["job_id"],
         "additionalProperties": False,
     }
-    assert by_name["web_listening_read_artifact"].inputSchema == {
+    assert by_name["web_listening_read_artifact"].input_schema == {
         "type": "object",
         "properties": {"artifact_id": {"type": "string"}},
         "required": ["artifact_id"],
         "additionalProperties": False,
     }
-    assert by_name["web_listening_validate_site_skill"].inputSchema == {
+    assert by_name["web_listening_validate_site_skill"].input_schema == {
         "type": "object",
         "properties": {"site_skill": EXPECTED_SITE_SKILL_SCHEMA},
         "required": ["site_skill"],
         "additionalProperties": False,
     }
 
-    assert by_name["web_listening_acquire"].outputSchema == _expected_output_schema(
+    assert by_name["web_listening_acquire"].output_schema == _expected_output_schema(
         EXPECTED_JOB_SCHEMA
     )
-    assert by_name["web_listening_get_job"].outputSchema == _expected_output_schema(
+    assert by_name["web_listening_get_job"].output_schema == _expected_output_schema(
         EXPECTED_JOB_SCHEMA
     )
     assert by_name[
         "web_listening_read_artifact"
-    ].outputSchema == _expected_output_schema(EXPECTED_ARTIFACT_SCHEMA)
+    ].output_schema == _expected_output_schema(EXPECTED_ARTIFACT_SCHEMA)
     assert by_name[
         "web_listening_validate_site_skill"
-    ].outputSchema == _expected_output_schema(EXPECTED_SITE_SKILL_SCHEMA)
+    ].output_schema == _expected_output_schema(EXPECTED_SITE_SKILL_SCHEMA)
+
+
+def test_invalid_tool_output_returns_validation_error(monkeypatch) -> None:
+    async def invalid_result(*_args):
+        return {"unexpected": "not a job"}
+
+    monkeypatch.setattr(mcp_interface, "_call_tool", invalid_result)
+    server = mcp_interface.create_server(lambda: None)
+
+    async def call():
+        async with create_client_server_memory_streams() as (client, streams):
+            async with anyio.create_task_group() as tasks:
+                tasks.start_soon(
+                    server.run, *streams, server.create_initialization_options()
+                )
+                async with ClientSession(*client) as session:
+                    await session.initialize()
+                    response = await session.call_tool("web_listening_get_job")
+                tasks.cancel_scope.cancel()
+                return response
+
+    response = anyio.run(call)
+    assert response.is_error
+    assert response.structured_content is None
+    assert response.content[0].text.startswith("Output validation error: ")
 
 
 def test_source_calls_only_public_runtime_and_site_skill_boundaries() -> None:
@@ -741,7 +791,8 @@ def test_pyproject_adds_only_the_dedicated_mcp_extra() -> None:
     assert project["dependencies"] == []
     assert project["optional-dependencies"]["mcp"] == [
         "anyio>=4.5",
-        "mcp>=1.27.2,<2",
+        "jsonschema>=4.20,<5",
+        "mcp>=2.4.1,<3",
     ]
     assert {
         item.split(">=", maxsplit=1)[0]
@@ -927,7 +978,7 @@ def test_issue101_published_tools_share_versioned_attempt_schema():
         for tool in mcp_interface._TOOLS  # pylint: disable=protected-access
     }  # pylint: disable=protected-access
     for name in ("web_listening_acquire", "web_listening_get_job"):
-        assert by_name[name].outputSchema == _expected_output_schema(
+        assert by_name[name].output_schema == _expected_output_schema(
             EXPECTED_JOB_SCHEMA
         )
 

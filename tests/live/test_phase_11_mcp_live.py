@@ -39,6 +39,16 @@ TOOL_NAMES = {
     "web_listening_get_job",
     "web_listening_read_artifact",
     "web_listening_validate_site_skill",
+    "web_listening_submit_site_batch",
+    "web_listening_get_site_batch",
+    "web_listening_cancel_site_batch",
+    "web_listening_retrieval_methods",
+    "web_listening_retrieve_http",
+    "web_listening_retrieve_browser",
+    "web_listening_retrieve_cloak",
+    "web_listening_retrieve_file",
+    "web_listening_retrieve_alternate",
+    "web_listening_retrieve",
 }
 
 
@@ -147,7 +157,7 @@ def _load_authorized_snapshot() -> tuple[
 
 
 def _structured(result: object) -> dict[str, object]:
-    value = getattr(result, "structuredContent")
+    value = getattr(result, "structured_content")
     if not isinstance(value, dict):
         pytest.fail("MCP tool response must contain structured content")
     return value
@@ -197,7 +207,7 @@ def _exchange(
         "tool": name,
         "input": safe_arguments,
         "output": _sanitize_artifact(response) if artifact else response,
-        "is_error": getattr(result, "isError"),
+        "is_error": getattr(result, "is_error"),
     }
 
 
@@ -239,7 +249,7 @@ async def _live_session(
             validate = await session.call_tool(
                 "web_listening_validate_site_skill", validate_arguments
             )
-            assert validate.isError is False
+            assert validate.is_error is False
             assert _structured(validate) == request["site_skill"]
             record["mcp_tool_exchanges"].append(
                 _exchange(
@@ -254,7 +264,7 @@ async def _live_session(
             record["mcp_tool_exchanges"].append(
                 _exchange("web_listening_acquire", request, acquire)
             )
-            assert acquire.isError is False
+            assert acquire.is_error is False
             result = Result.from_dict(acquire_payload["result"])
             assert result.status.value == "completed"
             assert len(result.attempts) == 1
@@ -274,7 +284,7 @@ async def _live_session(
             record["mcp_tool_exchanges"].append(
                 _exchange("web_listening_get_job", get_arguments, get_job)
             )
-            assert get_job.isError is False
+            assert get_job.is_error is False
             assert get_payload == acquire_payload
 
             read_arguments = {"artifact_id": artifact_id}
@@ -290,7 +300,7 @@ async def _live_session(
                     artifact=True,
                 )
             )
-            assert read_artifact.isError is False
+            assert read_artifact.is_error is False
             content = base64.b64decode(artifact_payload["content"], validate=True)
             content_hash = hashlib.sha256(content).hexdigest()
             assert artifact_payload["artifact_id"] == artifact_id
@@ -307,7 +317,7 @@ async def _live_session(
             record["mcp_tool_exchanges"].append(
                 _exchange("web_listening_get_job", error_arguments, error_call)
             )
-            assert error_call.isError is True
+            assert error_call.is_error is True
             assert error_payload == {
                 "error": {
                     "code": "job.not_found",
