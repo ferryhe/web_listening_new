@@ -57,6 +57,7 @@ def test_quality_tool_configuration_is_minimal_and_consistent() -> None:
     dependency_names = {item.split(">=", maxsplit=1)[0] for item in dev_dependencies}
 
     assert dependency_names == {
+        "httpx2",
         "jsonschema[format]",
         "pytest",
         "ruff",

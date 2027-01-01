@@ -16,16 +16,16 @@ web-listening-server = "web_listening.interfaces.server:main"
 
 [project.optional-dependencies]
 rest = [
-    "fastapi>=0.115",
+    "fastapi>=0.165.2",
     "uvicorn>=0.30",
-    # shortcut: FastAPI 0.165.1 uses positional logger arguments, remove once its fix is required.
-    "opentelemetry-api<1.46",
+    "opentelemetry-api>=1.46,<2",
 ]
 mcp = [
     "anyio>=4.5",
     "mcp>=1.27.2,<2",
 ]
 dev = [
+    "httpx2>=2.0,<3",
     "jsonschema[format]>=4.0,<5",
     "pytest>=8.0",
     "ruff>=0.15",

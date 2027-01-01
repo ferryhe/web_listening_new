@@ -747,6 +747,7 @@ def test_pyproject_adds_only_the_dedicated_mcp_extra() -> None:
         item.split(">=", maxsplit=1)[0]
         for item in project["optional-dependencies"]["dev"]
     } == {
+        "httpx2",
         "jsonschema[format]",
         "pytest",
         "ruff",
