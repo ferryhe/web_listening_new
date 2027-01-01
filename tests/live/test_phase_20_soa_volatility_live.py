@@ -99,9 +99,9 @@ _BUNDLE_REASON_CODES = frozenset(
 )
 
 
-def _load_soa_target() -> (
-    tuple[dict[str, object], dict[str, object], list[dict[str, object]]]
-):
+def _load_soa_target() -> tuple[
+    dict[str, object], dict[str, object], list[dict[str, object]]
+]:
     snapshot, targets = PHASE_20_LIVE["_load_snapshot"]()
     target = targets.get("soa")
     if not isinstance(target, dict) or target.get("site_key") != "soa":

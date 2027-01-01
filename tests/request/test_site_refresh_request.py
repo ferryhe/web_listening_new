@@ -233,9 +233,9 @@ def test_previous_state_is_untrusted_and_bound_to_skill_and_scope(mutate, code) 
 )
 def test_previous_state_sensitive_query_is_rejected_without_echo(query: str) -> None:
     payload = _payload()
-    payload["previous_state"]["pages"][0][
-        "canonical_url"
-    ] = f"https://example.test/reports/a?{query}"
+    payload["previous_state"]["pages"][0]["canonical_url"] = (
+        f"https://example.test/reports/a?{query}"
+    )
 
     with pytest.raises(
         RequestValidationError, match="^site_state.sensitive_data$"
@@ -247,9 +247,9 @@ def test_previous_state_sensitive_query_is_rejected_without_echo(query: str) -> 
 
 def test_previous_state_benign_query_strictly_round_trips() -> None:
     payload = _payload()
-    payload["previous_state"]["pages"][0][
-        "canonical_url"
-    ] = "https://example.test/reports/a?page=2&sort=asc"
+    payload["previous_state"]["pages"][0]["canonical_url"] = (
+        "https://example.test/reports/a?page=2&sort=asc"
+    )
 
     request = site_refresh_request_from_mapping(payload)
 

@@ -207,9 +207,7 @@ class AcquisitionOutput:  # pylint: disable=too-many-instance-attributes
         )
 
 
-class ParentMeasuredAcquisitionOutput(
-    AcquisitionOutput
-):  # pylint: disable=too-few-public-methods
+class ParentMeasuredAcquisitionOutput(AcquisitionOutput):  # pylint: disable=too-few-public-methods
     """Internal parent-measured rendering; no added fields or wire authority.
 
     Rendered HTML can exceed the sum of downloaded response bodies. The parent

@@ -134,9 +134,9 @@ def _load_snapshot() -> tuple[dict[str, object], dict[str, object], dict[str, ob
     return payload, target, canonical_request
 
 
-def _load_authorized_snapshot() -> (
-    tuple[dict[str, object], dict[str, object], dict[str, object]]
-):
+def _load_authorized_snapshot() -> tuple[
+    dict[str, object], dict[str, object], dict[str, object]
+]:
     if os.environ.get("WEB_LISTENING_RUN_LIVE") != "1":
         pytest.skip("Phase 11 MCP live test is offline by default")
     if os.environ.get("WEB_LISTENING_LIVE_AUTHORIZED_WINDOW") != AUTHORIZED_WINDOW:

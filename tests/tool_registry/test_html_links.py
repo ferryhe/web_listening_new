@@ -61,8 +61,7 @@ def test_html_links_coverage_uses_unique_candidates_before_slicing() -> None:
     )
     over = HtmlLinksDiscoveryTool(max_candidates=3).discover(
         _input(
-            b"<a href='/a'>a</a><a href='/b'>b</a>"
-            b"<a href='/c'>c</a><a href='/d'>d</a>"
+            b"<a href='/a'>a</a><a href='/b'>b</a><a href='/c'>c</a><a href='/d'>d</a>"
         )
     )
 

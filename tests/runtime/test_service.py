@@ -2148,21 +2148,25 @@ def test_callback_exception_preserves_exact_committed_evidence_without_cancel(
         ("source",): (transform_body,),
         ("source", "derived"): (transform_body, markdown_body),
     }
-    assert tuple(observation.content for observation in observations) == (
-        expected_contents[expected_roles]
+    assert (
+        tuple(observation.content for observation in observations)
+        == (expected_contents[expected_roles])
     )
     assert tuple(observation.artifact.role.value for observation in observations) == (
         expected_roles
     )
-    assert tuple(len(observation.lineage) for observation in observations) == (
-        {
-            (): (),
-            ("source",): (0,),
-            ("source", "derived"): (
-                0,
-                1,
-            ),
-        }[expected_roles]
+    assert (
+        tuple(len(observation.lineage) for observation in observations)
+        == (
+            {
+                (): (),
+                ("source",): (0,),
+                ("source", "derived"): (
+                    0,
+                    1,
+                ),
+            }[expected_roles]
+        )
     )
     if len(observations) == 2:
         assert observations[1].lineage[0].source_observation_id == (

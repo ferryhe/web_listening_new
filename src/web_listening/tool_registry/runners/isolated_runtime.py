@@ -469,9 +469,9 @@ class IsolatedRuntime:
             self._authorization, tool_input, attempt_nonce=attempt_nonce
         )
         if self._boundary.result_normalizer is not None:
-            payload["limits"][
-                "max_output_bytes"
-            ] = self._installed_manifest.limits.max_output_bytes
+            payload["limits"]["max_output_bytes"] = (
+                self._installed_manifest.limits.max_output_bytes
+            )
         return payload
 
     def _bound_command(self, payload: dict[str, object]) -> tuple[str, ...]:

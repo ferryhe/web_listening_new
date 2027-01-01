@@ -1196,9 +1196,7 @@ def test_non_success_status_rejects_without_body_and_preserves_evidence(
     assert failure.evidence.content_sha256 is None
 
 
-def test_request_and_byte_budgets_stop_before_unapproved_work() -> (
-    None
-):  # pylint: disable=too-many-locals
+def test_request_and_byte_budgets_stop_before_unapproved_work() -> None:  # pylint: disable=too-many-locals
     """Request and aggregate byte limits are hard, run-level boundaries."""
     resolver = Resolver()
     request_limited = FakeTransport(
@@ -1913,11 +1911,7 @@ def test_pinned_transport_recomputes_deadline_before_each_body_receive(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     clock = ManualClock()
-    headers = (
-        b"HTTP/1.1 200 OK\r\n"
-        b"Content-Type: text/html\r\n"
-        b"Content-Length: 4\r\n\r\n"
-    )
+    headers = b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 4\r\n\r\n"
 
     class SlowWireSocket:
         def __init__(self) -> None:

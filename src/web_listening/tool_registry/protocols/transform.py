@@ -11,12 +11,10 @@ from web_listening.artifact.identity import (
     artifact_id,
     blob_relative_path,
     validate_blob_declaration,
-)
-from web_listening.artifact.identity import validate_mime_type as validate_artifact_mime
-from web_listening.artifact.identity import (
     validate_relative_path,
     validate_sha256,
 )
+from web_listening.artifact.identity import validate_mime_type as validate_artifact_mime
 from web_listening.artifact.lineage import validate_artifact_id, validate_lineage
 from web_listening.artifact.model import (
     Artifact,

@@ -20,7 +20,8 @@ def test_project_metadata_matches_imported_package() -> None:
     project = PROJECT_CONFIG["project"]
 
     assert project["name"] == "web-listening"
-    assert project["requires-python"] == ">=3.12"
+    assert project["requires-python"] == ">=3.13"
+    assert (ROOT / ".python-version").read_text(encoding="utf-8").strip() == "3.14"
     assert project["dependencies"] == []
     assert importlib.metadata.version("web-listening") == project["version"]
     assert web_listening.__version__ == project["version"]
@@ -56,14 +57,12 @@ def test_quality_tool_configuration_is_minimal_and_consistent() -> None:
     dependency_names = {item.split(">=", maxsplit=1)[0] for item in dev_dependencies}
 
     assert dependency_names == {
-        "black",
-        "isort",
         "jsonschema[format]",
-        "pylint",
         "pytest",
+        "ruff",
     }
-    assert PROJECT_CONFIG["tool"]["isort"]["profile"] == "black"
-    assert PROJECT_CONFIG["tool"]["black"]["target-version"] == ["py312"]
+    assert PROJECT_CONFIG["tool"]["ruff"]["target-version"] == "py313"
+    assert "I" in PROJECT_CONFIG["tool"]["ruff"]["lint"]["select"]
     assert PROJECT_CONFIG["tool"]["pytest"]["ini_options"]["markers"] == [
         "live: opt-in tests that access external runtimes or networks"
     ]

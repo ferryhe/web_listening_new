@@ -131,9 +131,7 @@ class BrowserAcquisitionTool:
         self.resolver = resolver
         self._closed = threading.Event()
 
-    def acquire(
-        self, tool_input: AcquisitionInput
-    ):  # pylint: disable=too-many-return-statements
+    def acquire(self, tool_input: AcquisitionInput):  # pylint: disable=too-many-return-statements
         """Return one current-input result, never reusing another target's binding."""
         if self._closed.is_set():
             return self._failure("gateway.closed")

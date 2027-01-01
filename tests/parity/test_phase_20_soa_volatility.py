@@ -1161,9 +1161,9 @@ def test_success_evidence_audit_reports_exact_safe_predicate(
     elif mutation == "profile-inputs":
         evidence["profile_validation_inputs"][0].pop("old")
     elif mutation == "profile-recomputation":
-        evidence["http_profile_checks"][0]["cases"][0][
-            "code"
-        ] = "profile.evidence_invalid"
+        evidence["http_profile_checks"][0]["cases"][0]["code"] = (
+            "profile.evidence_invalid"
+        )
     else:
         evidence["http_profile_checks"][0]["within_authority"] = "yes"
 
@@ -1396,9 +1396,9 @@ def test_profile_validation_input_drift_fails_closed_without_echo(
     elif mutation == "sample-order":
         evidence["profile_validation_inputs"].reverse()
     else:
-        evidence["profile_validation_inputs"][0]["old"]["authority"]["fields"][0][
-            1
-        ] = "identity, deflate"
+        evidence["profile_validation_inputs"][0]["old"]["authority"]["fields"][0][1] = (
+            "identity, deflate"
+        )
 
     result = _run_supervised_fixture(live, monkeypatch, evidence)
     rendered = evidence_json(result)

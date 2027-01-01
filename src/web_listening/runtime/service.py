@@ -580,10 +580,9 @@ class RuntimeService:
                     checkpoint_discovery=lambda order, item: (
                         self._jobs.checkpoint_url_fetch_discovery(job_id, order, item)
                     ),
-                    should_cancel=lambda: self._jobs.get_url_fetch(
-                        job_id
-                    ).cancel_requested_at
-                    is not None,
+                    should_cancel=lambda: (
+                        self._jobs.get_url_fetch(job_id).cancel_requested_at is not None
+                    ),
                 )
             return self._jobs.finish_url_fetch(
                 job_id,
@@ -647,10 +646,9 @@ class RuntimeService:
                     clock=self._clock,
                     completed_results=prior,
                     checkpoint=persist,
-                    should_cancel=lambda: self._jobs.get_batch(
-                        batch_id
-                    ).cancel_requested_at
-                    is not None,
+                    should_cancel=lambda: (
+                        self._jobs.get_batch(batch_id).cancel_requested_at is not None
+                    ),
                 )
             return self._jobs.finish_batch(batch_id, at=self._clock(), result=result)
         except Exception:  # pylint: disable=broad-exception-caught

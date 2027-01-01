@@ -1429,8 +1429,7 @@ def test_required_file_goal_stops_on_candidate_policy_rejection(
     file_url = f"{root}z-report.pdf"
     acquisition = _ScriptedAcquisition(
         {
-            root: b"<a href='/a-blocked'>blocked</a>"
-            b"<a href='/z-report.pdf'>report</a>",
+            root: b"<a href='/a-blocked'>blocked</a><a href='/z-report.pdf'>report</a>",
             blocked: AcquisitionFailure(
                 ACQUISITION_MANIFEST.tool_id,
                 ACQUISITION_MANIFEST.version,
@@ -1585,7 +1584,7 @@ def test_unrepresentable_discovery_url_is_terminal_and_later_candidate_runs(
     )
     unrepresentable_url = "https://www.ipcc.ch/private/sk-abcdefghijklmnop"
     seed_body = (
-        f"<a href='{unrepresentable_url}'>unsafe</a>" f"<a href='{safe_url}'>safe</a>"
+        f"<a href='{unrepresentable_url}'>unsafe</a><a href='{safe_url}'>safe</a>"
     ).encode()
     request = Request(
         Scope(
@@ -2389,7 +2388,7 @@ def test_different_allowed_site_candidate_is_safe_terminal_rejection(
     acquisition = _Acquisition(
         {
             "https://example.test/": (
-                b"<a href='/a'>a</a>" b"<a href='https://other.test/b'>b</a>"
+                b"<a href='/a'>a</a><a href='https://other.test/b'>b</a>"
             ),
             "https://example.test/a": b"page a",
         }
