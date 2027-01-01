@@ -463,8 +463,8 @@ def test_three_interface_parity_without_sockets(  # pylint: disable=too-many-sta
     name = "web_listening_" + operation.replace("-", "_")
     mcp_payload = finish(mcp._call_tool(lambda: runtime, name, envelope))
     tool = next(t for t in mcp._TOOLS if t.name == name)
-    jsonschema.validate(envelope, tool.inputSchema)
-    jsonschema.validate(mcp_payload, tool.outputSchema)
+    jsonschema.validate(envelope, tool.input_schema)
+    jsonschema.validate(mcp_payload, tool.output_schema)
     if operation == "retrieval-methods":
         assert cli_payload == rest_payload == mcp_payload
     else:
@@ -922,7 +922,7 @@ def test_review9_interface_errors_and_failed_file(
             assert payload["retrieval"]["outcome"] == "UNRESOLVED"
     else:
         assert response.status_code == 500
-        assert mcp_response.isError
+        assert mcp_response.is_error
 
 
 def test_review9_operational_error_is_not_hidden_by_committed_artifact(
