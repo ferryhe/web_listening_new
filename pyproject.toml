@@ -7,7 +7,7 @@ name = "web-listening"
 version = "0.1.0"
 description = "Governed website acquisition"
 readme = "README.md"
-requires-python = ">=3.12"
+requires-python = ">=3.13"
 dependencies = []
 
 [project.scripts]
@@ -26,11 +26,9 @@ mcp = [
     "mcp>=1.27.2,<2",
 ]
 dev = [
-    "black>=24.0",
-    "isort>=5.13,<9",
     "jsonschema[format]>=4.0,<5",
-    "pylint>=3.0",
     "pytest>=8.0",
+    "ruff>=0.15",
 ]
 
 [tool.setuptools.packages.find]
@@ -43,11 +41,8 @@ markers = [
     "live: opt-in tests that access external runtimes or networks",
 ]
 
-[tool.black]
-target-version = ["py312"]
+[tool.ruff]
+target-version = "py313"
 
-[tool.isort]
-profile = "black"
-
-[tool.pylint.main]
-py-version = "3.12"
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "PLE"]

@@ -88,9 +88,7 @@ class SimpleHtmlMarkdownTransform:  # pylint: disable=too-few-public-methods
 
     def transform(
         self, tool_input: TransformInput
-    ) -> (
-        TransformOutput | TransformFailure
-    ):  # pylint: disable=too-many-return-statements
+    ) -> TransformOutput | TransformFailure:  # pylint: disable=too-many-return-statements
         """Return deterministic Markdown or one explicit eligibility failure."""
         started_ns = time.monotonic_ns()
         source = tool_input.source

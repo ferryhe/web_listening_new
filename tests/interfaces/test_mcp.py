@@ -747,11 +747,9 @@ def test_pyproject_adds_only_the_dedicated_mcp_extra() -> None:
         item.split(">=", maxsplit=1)[0]
         for item in project["optional-dependencies"]["dev"]
     } == {
-        "black",
-        "isort",
         "jsonschema[format]",
-        "pylint",
         "pytest",
+        "ruff",
     }
     assert project["scripts"] == {
         "web-listening": "web_listening.interfaces.cli:main",
@@ -850,7 +848,8 @@ def test_issue101_published_mcp_schema_accepts_versioned_attempts():
             attempt["robots_decisions"] = []
     assert Result.from_dict(payload).to_dict() == payload
     jsonschema.validate(
-        payload, mcp_interface._RESULT_SCHEMA  # pylint: disable=protected-access
+        payload,
+        mcp_interface._RESULT_SCHEMA,  # pylint: disable=protected-access
     )  # pylint: disable=protected-access
 
 

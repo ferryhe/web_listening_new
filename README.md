@@ -4,6 +4,32 @@
 > Audience: Product owners, client developers, tool integrators, and maintainers  
 > Important: This document describes the intended future design, not functionality already enabled in the current repository.
 
+## Python environment
+
+Python 3.13 is the minimum supported version. Development defaults to 3.14
+via `.python-version`. Use [uv](https://docs.astral.sh/uv/) and commit
+`uv.lock` with dependency changes. From the repository root on Linux, run
+
+```sh
+uv sync --locked --all-extras
+uv run --no-sync ruff check src tests tools
+uv run --no-sync ruff format src tests tools
+uv run --no-sync python -m pytest -q
+```
+
+CI runs the offline suite on 3.13 and 3.14. The REST server requires POSIX
+`fcntl`. The separately provisioned [browser runtimes](tools/browser/README.md)
+keep their own version locks.
+
+Use Python 3.14 for production after both CI jobs pass and the locked
+dependencies and entry points have been verified on the deployment platform.
+For a production install with REST and MCP in a separate environment, run
+
+```sh
+uv sync --python 3.14 --locked --no-editable --extra rest --extra mcp
+uv pip check
+```
+
 ## 1. Purpose
 
 Web Listening is a governed website acquisition tool for both people and software agents.

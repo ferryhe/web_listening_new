@@ -34,22 +34,20 @@ def request(max_requests=6, content_types=(ContentType.HTML, ContentType.FILE)):
 def bridge(req=None, robots=ROBOTS):
     transport = FakeTransport(
         {
-            ORIGIN
-            + "/robots.txt": [FakeResponse(200, robots, content_type="text/plain")],
-            ORIGIN
-            + "/": [
+            ORIGIN + "/robots.txt": [
+                FakeResponse(200, robots, content_type="text/plain")
+            ],
+            ORIGIN + "/": [
                 FakeResponse(
                     200, b"<script src='/app.js'></script>", content_type="text/html"
                 )
             ],
-            ORIGIN
-            + "/app.js": [
+            ORIGIN + "/app.js": [
                 FakeResponse(
                     200, b"fetch('/data.json')", content_type="application/javascript"
                 )
             ],
-            ORIGIN
-            + "/data.json": [
+            ORIGIN + "/data.json": [
                 FakeResponse(
                     200, b'{"value":"public content"}', content_type="application/json"
                 )

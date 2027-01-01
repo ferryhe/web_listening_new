@@ -816,9 +816,7 @@ def test_in_scope_redirect_chain_is_parent_rechecked(tmp_path: Path) -> None:
     assert tuple(
         (item.from_url, item.to_url, item.status_code)
         for item in report.result.redirects
-    ) == (
-        (URL, "https://example.test/final", 302),
-    )
+    ) == ((URL, "https://example.test/final", 302),)
 
 
 def test_request_bound_aborts_excess_redirect_before_content(tmp_path: Path) -> None:

@@ -137,14 +137,17 @@ def test_simple_html_is_deterministic_and_removes_non_visible_text(
 def test_article_heading_and_its_source_date_survive_header_markup(
     tmp_path: Path, heading: bytes, expected: bytes
 ) -> None:
-    html = b"""<header><h1>Site masthead</h1></header>
+    html = (
+        b"""<header><h1>Site masthead</h1></header>
     <main><article>
       <header>
         <h1>%s</h1>
         <p>Published on 10 November 2026</p>
       </header>
       <p>10 December 2026 | 8:30 - 9:45 | Exhibition Center</p>
-    </article></main>""" % heading
+    </article></main>"""
+        % heading
+    )
     store, source = _stored_source(tmp_path, html)
     try:
         result = SimpleHtmlMarkdownTransform().transform(TransformInput(source))

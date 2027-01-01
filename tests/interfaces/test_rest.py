@@ -544,9 +544,9 @@ def test_site_refresh_rejects_sensitive_previous_state_before_runtime_provider(
     runtime: FakeRuntime,
 ) -> None:
     payload = _refresh_request_payload()
-    payload["previous_state"]["pages"][0][
-        "canonical_url"
-    ] = "https://example.test/a?token=placeholder-value"
+    payload["previous_state"]["pages"][0]["canonical_url"] = (
+        "https://example.test/a?token=placeholder-value"
+    )
     provider_calls = 0
 
     def provider() -> FakeRuntime:
@@ -576,9 +576,9 @@ def test_site_refresh_rejects_absolute_path_before_runtime_provider(
 ) -> None:
     payload = _refresh_request_payload()
     encoded = quote("".join(chr(item) for item in (67, 58, 47, 112)), safe="")
-    payload["previous_state"]["pages"][0][
-        "canonical_url"
-    ] = f"https://example.test/a?next={encoded}"
+    payload["previous_state"]["pages"][0]["canonical_url"] = (
+        f"https://example.test/a?next={encoded}"
+    )
     provider_calls = 0
 
     def provider() -> FakeRuntime:

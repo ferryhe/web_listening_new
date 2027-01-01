@@ -202,9 +202,7 @@ def test_concurrent_conflicting_activation_has_one_atomic_winner() -> None:
     )
     repository.submit(left)
     repository.submit(right)
-    repository._active = _BarrierDict(
-        repository._active
-    )  # pylint: disable=protected-access
+    repository._active = _BarrierDict(repository._active)  # pylint: disable=protected-access
 
     outcomes = _run_together(
         lambda: repository.activate(
@@ -247,9 +245,7 @@ def test_concurrent_rollback_and_activation_share_one_cas_boundary() -> None:
     )
     third = _candidate(previous=second.skill, version=3)
     repository.submit(third)
-    repository._active = _BarrierDict(
-        repository._active
-    )  # pylint: disable=protected-access
+    repository._active = _BarrierDict(repository._active)  # pylint: disable=protected-access
     before = len(repository.events)
 
     outcomes = _run_together(

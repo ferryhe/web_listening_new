@@ -47,9 +47,7 @@ def _catalog_sha256(content: bytes) -> str:
     return hashlib.sha256(canonical).hexdigest().upper()
 
 
-def _load_snapshot() -> (
-    tuple[dict[str, object], dict[str, object]]
-):  # pylint: disable=too-many-boolean-expressions
+def _load_snapshot() -> tuple[dict[str, object], dict[str, object]]:  # pylint: disable=too-many-boolean-expressions
     payload = json.loads(TARGETS.read_bytes())
     target = payload.get("target")
     source_catalog = payload.get("source_catalog")

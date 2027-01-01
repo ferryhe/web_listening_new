@@ -901,7 +901,7 @@ def test_sqlite_repository_rejects_corrupt_event_records(
     repository.close()
     connection = sqlite3.connect(database)
     connection.execute(
-        f"UPDATE job_events SET {column} = ?" " WHERE job_id = ? AND sequence = 2",
+        f"UPDATE job_events SET {column} = ? WHERE job_id = ? AND sequence = 2",
         (value, "job-one"),
     )
     connection.commit()

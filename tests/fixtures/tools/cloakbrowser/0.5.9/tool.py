@@ -386,9 +386,7 @@ def _response_headers(response):
     return {str(key).casefold(): str(value) for key, value in headers.items()}
 
 
-def _acquire(
-    request, boundary
-):  # pylint: disable=too-many-branches,too-many-statements
+def _acquire(request, boundary):  # pylint: disable=too-many-branches,too-many-statements
     value = _input_values(request)
     if value is None:
         return _failure("cloakbrowser.protocol_error")
